@@ -50,6 +50,7 @@ The relay pairs connections and forwards bytes. It can observe source addresses,
 Run these commands from the repository root on each role host. Set `ID` to the local role number and choose a new directory for each wallet.
 
 ```sh
+python3 scripts/prepare.py
 cargo build --release --locked --manifest-path crates/protocol/Cargo.toml
 export PATH="${CARGO_TARGET_DIR:-$PWD/crates/protocol/target}/release:$PATH"
 ID=0

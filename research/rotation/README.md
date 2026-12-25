@@ -6,9 +6,10 @@ This experiment replaces signing shares while preserving the group public key, S
 
 ## Reproduce the experiment
 
-Run these commands from `research/rotation`. Use Rust 1.95 or later, Python 3.9 or later, and Node.js 24.24 or a compatible release with ML-DSA support. Cargo downloads dependencies on the first build.
+Follow the [build prerequisites](../../README.md#quick-start), then run these commands from `research/rotation`. Use Rust 1.95 or later, Python 3.9 or later, and Node.js 24.24 or a compatible release with ML-DSA support. Cargo downloads dependencies on the first build.
 
 ```sh
+python3 ../../scripts/prepare.py
 cargo test --release --locked
 python3 demo.py --verify edgenet.json
 python3 demo.py
@@ -49,7 +50,7 @@ Both `getTransaction` and `getSignatureStatuses` reported finality for all four 
 ## Refresh procedure
 
 1. The [controller](src/lib.rs) creates a new group with Confium's in-process dealerless DKG simulator. The external API numbers participants from zero. The library numbers them from one.
-2. The [refresh module](vendor/confium-tc-ml-dsa/src/refresh.rs) generates contributions for the new epoch. The [TALUS adaptation](vendor/confium-tc-ml-dsa/src/talus.rs) applies them to the signing shares, checks the group parameters and senders, and confirms that every share changed. This procedure never imports a complete private key.
+2. The [refresh module](https://github.com/confium/confium/blob/1f9992daed39c9730b4980af5472ade6612b485c/crates/confium-tc-ml-dsa/src/refresh.rs) generates contributions for the new epoch. The [TALUS adaptation](../../patches/confium-tc-ml-dsa-0.10.22.patch) applies them to the signing shares, checks the group parameters and senders, and confirms that every share changed. This procedure never imports a complete private key.
 3. Every eligible subset signs a test message with the candidate shares. The message binds the public key, threshold, group size, epoch, and signer set. The test uses a dedicated FIPS 204 context and verifies against the original public key. Any failure leaves the active group intact.
 4. After all checks pass, the controller replaces the active group in memory. The library's `Drop` implementation attempts to clear the old objects. Payment signatures use the sender address as their context. Each request must specify the current epoch and consumes fresh preprocessing material.
 
@@ -58,15 +59,15 @@ Both `getTransaction` and `getSignatureStatuses` reported finality for all four 
 - Tests reject shares mixed across epochs or candidate groups, stale epochs, and missing participants. A retained quorum of matching old shares can still sign new messages. **Share refresh cannot revoke an already compromised quorum.**
 - Refresh requires every original member. Replacing a participant, changing the threshold, and reconstructing a missing share are unsupported.
 - The single-process simulator can access every share. It keeps the epoch in memory and provides no cross-device authentication, private delivery, malicious contribution checks, durable commit, rollback protection, backup erasure, or device revocation. A deployment must isolate preprocessing according to the protocol's trust model.
-- The adaptation has not undergone an independent audit. Review the [Confium security notes](vendor/confium-tc-ml-dsa/SECURITY.md) and the [TALUS paper](https://arxiv.org/abs/2603.22109). The paper does not validate these implementation changes.
+- The adaptation has not undergone an independent audit. Review the [Confium security notes](https://github.com/confium/confium/blob/1f9992daed39c9730b4980af5472ade6612b485c/crates/confium-tc-ml-dsa/SECURITY.md) and the [TALUS paper](https://arxiv.org/abs/2603.22109). The paper does not validate these implementation changes.
 
 ## Source and local changes
 
-This experiment uses a separate Cargo manifest and lockfile. See the [dependency inventory](DEPENDENCIES.md). The vendored [confium-tc-ml-dsa 0.10.22](https://docs.rs/confium-tc-ml-dsa/0.10.22/confium_tc_ml_dsa/) distribution retains the [BSD-2-Clause license](vendor/confium-tc-ml-dsa/LICENSE.md), upstream README, and security notes. Standalone benchmarks and integration test targets are omitted.
+This experiment uses a separate Cargo manifest and lockfile. See the [dependency inventory](DEPENDENCIES.md). The upstream [confium-tc-ml-dsa 0.10.22](https://docs.rs/confium-tc-ml-dsa/0.10.22/confium_tc_ml_dsa/) crate uses the [BSD-2-Clause license](../../licenses/confium-tc-ml-dsa.md). The [preparation script](../../scripts/prepare.py) verifies the published archive and applies the local patch outside the checkout.
 
 | Source | Identifier |
 | --- | --- |
 | Upstream commit | [1f9992d](https://github.com/confium/confium/tree/1f9992daed39c9730b4980af5472ade6612b485c/crates/confium-tc-ml-dsa) |
 | SHA-256 of the published crate | `d9384ebe080f40addc6ce943466e038963240a846a18deb71e7ed59f565af534` |
 
-The single-process changes in `refresh.rs` and `talus.rs` reuse internal vector updates, clear temporary contributions, and adapt refresh to DKG-generated shares. The protocol driver enables the [IPC adapter](vendor/confium-tc-ml-dsa/src/talus/ipc.rs) through the `local-ipc` feature for directed message encoding, local storage, and per-participant contributions. The single-process build leaves that feature disabled.
+The single-process changes in `refresh.rs` and `talus.rs` reuse internal vector updates, clear temporary contributions, and adapt refresh to DKG-generated shares. The protocol driver enables the [IPC adapter](../../patches/ipc.rs) through the `local-ipc` feature for directed message encoding, local storage, and per-participant contributions. The single-process build leaves that feature disabled.

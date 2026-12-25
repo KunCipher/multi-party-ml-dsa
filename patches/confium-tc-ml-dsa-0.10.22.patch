@@ -1,0 +1,83 @@
+--- a/src/refresh.rs
++++ b/src/refresh.rs
+@@ -88 +88 @@
+-fn add_vectors(target: &mut [Poly], addition: &[Poly]) -> Result<()> {
++pub(crate) fn add_vectors(target: &mut [Poly], addition: &[Poly]) -> Result<()> {
+@@ -299,0 +300,9 @@
++
++// KunCipher lab: erase all temporary contribution vectors on drop.
++impl Drop for RefreshContribution {
++    fn drop(&mut self) {
++        self.s1.zeroize();
++        self.s2.zeroize();
++        self.t0.zeroize();
++    }
++}
+--- a/src/talus.rs
++++ b/src/talus.rs
+@@ -838,0 +839,59 @@
++
++// KunCipher lab adapter. Keep raw shares private to the library.
++impl TalusKeyShare {
++    /// Prepare a fresh set of DKG shares in one trusted simulation process.
++    /// Only s1 is held by TALUS. Accept no external refresh messages.
++    pub fn refreshed_in_process<P: MlDsaParams>(keys: &[&Self]) -> Result<Vec<Self>> {
++        use crate::refresh::{add_vectors, generate_refresh_contributions};
++        use subtle::ConstantTimeEq;
++        let first = keys.first().ok_or(Error::RosterConfig("missing keys"))?;
++        if first.params != Params::of::<P>()
++            || first.threshold < 2
++            || keys.len() != first.party_count as usize
++            || keys.len() > 6
++            || keys.iter().enumerate().any(|(i, k)| {
++                k.party_index as usize != i + 1
++                    || k.threshold != first.threshold
++                    || k.party_count != first.party_count
++                    || k.params != first.params
++                    || k.public_key != first.public_key
++            })
++        {
++            return Err(Error::RosterConfig("inconsistent refresh group"));
++        }
++        let updates = generate_refresh_contributions::<P>(first.threshold, first.party_count)?;
++        let mut result = Vec::with_capacity(keys.len());
++        for old in keys {
++            let mut next = Self::from_parts(
++                old.params,
++                old.threshold,
++                old.party_count,
++                old.party_index,
++                old.public_key.clone(),
++                old.s1.clone(),
++            );
++            let mut seen = 0;
++            for contribution in updates
++                .iter()
++                .filter(|c| c.to_party == u32::from(old.party_index))
++            {
++                seen += 1;
++                if contribution.from_party != seen {
++                    return Err(Error::MalformedShare("unexpected refresh sender"));
++                }
++                add_vectors(&mut next.s1, &contribution.s1)?;
++            }
++            if seen != first.party_count
++                || bool::from(old.s1.as_flattened().ct_eq(next.s1.as_flattened()))
++            {
++                return Err(Error::MalformedShare("incomplete refresh"));
++            }
++            result.push(next);
++        }
++        Ok(result)
++    }
++}
++
++/// KunCipher single-host research transport.
++#[cfg(feature = "local-ipc")]
++pub mod ipc;
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -102,0 +103,3 @@
++
++[features]
++local-ipc = []

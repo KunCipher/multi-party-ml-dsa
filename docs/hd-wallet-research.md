@@ -21,7 +21,7 @@ For a wallet implementation, generate independent accounts with DKG, back up eac
 - [BIP32](https://bips.dev/32/) allows a holder of an extended public key to derive non-hardened child public keys. Hardened derivation requires private material. A path encodes a hierarchy and indices. Reproducing addresses across implementations also requires a common derivation algorithm.
 - [FIPS 204](https://csrc.nist.gov/pubs/fips/204/final), Algorithm 6, generates an ML-DSA key pair from a 32-byte input. The public key contains rounded information, so the elliptic-curve technique of adding an offset to a parent public key does not carry over directly. The standard defines key generation and verification. Hierarchical trees and threshold backups fall outside its scope.
 - [Lattice HD Wallets, Sections 4 and 5](https://opencryptology.org/2026/380/text) and the [authors' prototype](https://github.com/p-11/lattice-hd-wallets) describe two constructions. Their ML-DSA construction supports hardened derivation using parent private material and a chain code. Raccoon-G supports public derivation but requires a different verifier. Edgenet's ML-DSA-44 transaction format cannot directly use it. The single-holder construction leaves the multiparty protocol unspecified.
-- The [Mithril paper](https://www.usenix.org/conference/usenixsecurity26/presentation/celi) and [NIST threshold project submission](https://csrc.nist.gov/csrc/media/Projects/threshold-cryptography/documents/TCall-1/Mithril-PW01.pdf) discuss threshold signing, DKG, and sharing an existing secret key. The [vendored implementation](../vendor/threshold-ml-dsa/src/dkg.rs) distinguishes the trusted-dealer proof from the informal DKG security argument. The repeated DKG experiment below has no established security proof.
+- The [Mithril paper](https://www.usenix.org/conference/usenixsecurity26/presentation/celi) and [NIST threshold project submission](https://csrc.nist.gov/csrc/media/Projects/threshold-cryptography/documents/TCall-1/Mithril-PW01.pdf) discuss threshold signing, DKG, and sharing an existing secret key. The [upstream implementation](https://github.com/lattice-safe/threshold-ml-dsa/blob/e9c677c4f39d479192d9df82da15ea94b9828c1b/src/dkg.rs) distinguishes the trusted-dealer proof from the informal DKG security argument. The repeated DKG experiment below has no established security proof.
 - [SIMD-0759](https://github.com/solana-foundation/solana-improvement-documents/blob/main/proposals/0759-typed-transaction-signers.md), reviewed at the Idea stage, proposes hashing a domain-separated wallet seed with SHA-256 to obtain standard key generation input. Validators check the relationship between the public key, address, and signature. The public key does not reveal the key generation procedure. **On-chain verification and seed recovery are separate interoperability requirements.**
 - The [Solana PQ Key Registry protocol](https://github.com/solana-program/pq-key-registry/blob/main/docs/PROTOCOL.md) defines a separate derivation rule based on the original wallet seed and algorithm ID. Its public key import path accommodates threshold wallets without a single seed. A recovery implementation must distinguish the registry rules from the SIMD-0759 rules.
 
@@ -41,13 +41,13 @@ The [integration tests](../tests/hd_research.rs) simulate the parties in one pro
 | One missing participant | Supply only two round-zero commitments to the 2-of-3 DKG. | The round-one sender check rejected the incomplete set. This result applies to the existing DKG replay procedure. |
 | Restored account shares | Drop the original participant objects. Omit each of IDs 0, 1, and 2 in turn. Restore two unused serialized shares and the public group information. | All three pairs produced valid signatures under the original group public key. A single share was insufficient. See the [recovery unit tests](../src/threshold.rs). |
 
-The [threshold seed API](../vendor/threshold-ml-dsa/src/rss.rs) returns every share to a single caller. That caller acts as a trusted dealer and retains full signing capability even behind an authenticated gateway. The dealerless DKG flow produces no master seed that a conventional wallet can import.
+The [threshold seed API](https://github.com/lattice-safe/threshold-ml-dsa/blob/e9c677c4f39d479192d9df82da15ea94b9828c1b/src/rss.rs) returns every share to a single caller. That caller acts as a trusted dealer and retains full signing capability even behind an authenticated gateway. The dealerless DKG flow produces no master seed that a conventional wallet can import.
 
 The account indices in these tests are public labels. Fixed test streams isolate the inputs that affect an address. Never use them for wallet key generation. The tests pin SHA-256 digests of two public keys to detect encoding changes during dependency upgrades. Reproducibility here means recovering the public key and signing capability. Secret state and signature bytes can vary.
 
 ### Reproduce the results
 
-Run from the repository root.
+Follow the [build prerequisites](../README.md#quick-start), then run from the repository root.
 
 ```sh
 cargo test --release --locked --test hd_research -- --nocapture
@@ -80,7 +80,7 @@ Protect the directory against substitution and rollback. Clients must independen
 
 ### Preserve signing state across device changes
 
-The [participant implementation](../src/threshold.rs) uses `InMemoryNonceGuard`. The [nonce interface](../vendor/threshold-ml-dsa/src/nonce.rs) requires durable implementations to persist a reservation before returning. Serializing a raw share omits the reservation history. The [local protocol driver](party-protocol.md#state-transitions) reserves counters locally, but a device migration still needs monotonic state, retirement of the previous device, and single-writer enforcement.
+The [participant implementation](../src/threshold.rs) uses `InMemoryNonceGuard`. The [nonce interface](https://github.com/lattice-safe/threshold-ml-dsa/blob/e9c677c4f39d479192d9df82da15ea94b9828c1b/src/nonce.rs) requires durable implementations to persist a reservation before returning. Serializing a raw share omits the reservation history. The [local protocol driver](party-protocol.md#state-transitions) reserves counters locally, but a device migration still needs monotonic state, retirement of the previous device, and single-writer enforcement.
 
 Reject stale versions, identity mismatches, modified ciphertexts, and concurrent signing instances. Never resume an unfinished signing round from a snapshot. The restoration tests cover unused shares only.
 

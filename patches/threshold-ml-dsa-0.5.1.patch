@@ -1,0 +1,164 @@
+--- a/src/coordinator.rs
++++ b/src/coordinator.rs
+@@ -19 +18,0 @@
+-use crate::verify;
+@@ -162,0 +162,13 @@
++    combine_with_context(pk_bytes, msg, &[], wfinals, zfinals, params)
++}
++
++/// As [`combine`], with an explicit FIPS 204 context.
++#[allow(clippy::too_many_arguments)]
++pub fn combine_with_context(
++    pk_bytes: &[u8; PK_BYTES],
++    msg: &[u8],
++    context: &[u8],
++    wfinals: &[PolyVecK],
++    zfinals: &[PolyVecL],
++    params: &ThresholdParams,
++) -> Result<[u8; SIG_BYTES], Error> {
+@@ -198 +210 @@
+-    let mu = sign::compute_mu(&tr, msg);
++    let mu = sign::compute_mu_with_context(&tr, msg, context)?;
+@@ -333 +345,3 @@
+-        if verify::verify(&sig, msg, pk_bytes) { return Ok(sig); }
++        if dilithium::sign::verify(dilithium::params::ML_DSA_44, &sig, msg, context, pk_bytes) {
++            return Ok(sig);
++        }
+--- a/src/rss.rs
++++ b/src/rss.rs
+@@ -111,0 +112,5 @@
++    /// Bind a restored key header to the authenticated public key.
++    pub fn matches_group(&self, pk: &[u8; PK_BYTES]) -> bool {
++        self.rho == pk[..32] && self.tr == tr_from_pk(pk)
++    }
++
+--- a/src/sign.rs
++++ b/src/sign.rs
+@@ -132,0 +133,26 @@
++    verify_all_round2_reveals_with_context(
++        tr,
++        party_ids,
++        act,
++        msg,
++        &[],
++        session_id,
++        reveals,
++        expected_hashes,
++        k_reps,
++    )
++}
++
++/// As [`verify_all_round2_reveals`], with an explicit FIPS 204 context.
++#[allow(clippy::too_many_arguments)]
++pub fn verify_all_round2_reveals_with_context(
++    tr: &[u8; TRBYTES],
++    party_ids: &[u8],
++    act: u8,
++    msg: &[u8],
++    context: &[u8],
++    session_id: &[u8; 32],
++    reveals: &[Vec<u8>],
++    expected_hashes: &[[u8; 32]],
++    k_reps: usize,
++) -> Result<VerifiedReveals, Error> {
+@@ -141 +167 @@
+-        if !verify_round2_reveal(
++        if !verify_round2_reveal_with_context(
+@@ -145,0 +172 @@
++            context,
+@@ -175,0 +203,10 @@
++    compute_mu_with_context(tr, msg, &[]).expect("empty context")
++}
++
++/// FIPS 204 pure ML-DSA, with the same context at each signing and verification step.
++pub fn compute_mu_with_context(
++    tr: &[u8; TRBYTES],
++    msg: &[u8],
++    context: &[u8],
++) -> Result<[u8; 64], Error> {
++    let len = u8::try_from(context.len()).map_err(|_| Error::InvalidParameters)?;
+@@ -180 +217,2 @@
+-    h.update(&[0u8]); // ctx length = 0 (no context)
++    h.update(&[len]);
++    h.update(context);
+@@ -184 +222 @@
+-    mu
++    Ok(mu)
+@@ -210,0 +249,15 @@
++    round1_with_context(sk, params, act, msg, &[], session_id, rng, guard)
++}
++
++/// As [`round1`], with an explicit FIPS 204 context.
++#[allow(clippy::too_many_arguments)]
++pub fn round1_with_context<R: RngCore + CryptoRng, G: NonceGuard + ?Sized>(
++    sk: &ThresholdPrivateKey,
++    params: &ThresholdParams,
++    act: u8,
++    msg: &[u8],
++    context: &[u8],
++    session_id: &[u8; 32],
++    rng: &mut R,
++    guard: &mut G,
++) -> Result<([u8; 32], StRound1), Error> {
+@@ -226 +279 @@
+-    let mu = compute_mu(&sk.tr, msg);
++    let mu = compute_mu_with_context(&sk.tr, msg, context)?;
+@@ -345,0 +399,26 @@
++    round2_with_context(
++        sk,
++        act,
++        msg,
++        &[],
++        session_id,
++        msgs_rd1,
++        own_rd1_hash,
++        st_rd1,
++        params,
++    )
++}
++
++/// As [`round2`], with an explicit FIPS 204 context.
++#[allow(clippy::too_many_arguments)]
++pub fn round2_with_context(
++    sk: &ThresholdPrivateKey,
++    act: u8,
++    msg: &[u8],
++    context: &[u8],
++    session_id: &[u8; 32],
++    msgs_rd1: &[[u8; 32]], // commitment hashes from Round 1
++    own_rd1_hash: &[u8; 32],
++    st_rd1: StRound1,
++    params: &ThresholdParams,
++) -> Result<(Vec<u8>, StRound2), Error> {
+@@ -372 +451 @@
+-    let mu = compute_mu(&sk.tr, msg);
++    let mu = compute_mu_with_context(&sk.tr, msg, context)?;
+@@ -407 +486,27 @@
+-    let mu = compute_mu(tr, msg);
++    verify_round2_reveal_with_context(
++        tr,
++        party_id,
++        act,
++        msg,
++        &[],
++        session_id,
++        reveal_data,
++        expected_hash,
++    )
++}
++
++/// As [`verify_round2_reveal`], with an explicit FIPS 204 context.
++#[allow(clippy::too_many_arguments)]
++pub fn verify_round2_reveal_with_context(
++    tr: &[u8; TRBYTES],
++    party_id: u8,
++    act: u8,
++    msg: &[u8],
++    context: &[u8],
++    session_id: &[u8; 32],
++    reveal_data: &[u8],
++    expected_hash: &[u8; 32],
++) -> bool {
++    let Ok(mu) = compute_mu_with_context(tr, msg, context) else {
++        return false;
++    };

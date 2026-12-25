@@ -1,6 +1,6 @@
 # Rust dependency licenses
 
-The root crate depends directly on `ml-dsa`, `threshold-ml-dsa`, and `rand_core`. Examples and tests also use `rand_chacha`, `serde`, `serde_json`, `zeroize`, `solana-address`, `sha2`, and `blake3`. See the [Mithril source and local changes](vendor/threshold-ml-dsa/README.md).
+The root crate depends directly on `ml-dsa`, `threshold-ml-dsa`, and `rand_core`. Examples and tests also use `rand_chacha`, `serde`, `serde_json`, `zeroize`, `solana-address`, `sha2`, and `blake3`. See the [Mithril source and local changes](patches/README.md#mithril).
 
 This inventory lists the 88 third-party packages resolved from the local `Cargo.lock` by `cargo metadata --locked --format-version 1`, including platform-specific dependencies. The license expressions come from package metadata. Review the original license texts, copyright notices, and attribution requirements for the components you distribute.
 

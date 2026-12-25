@@ -1,6 +1,6 @@
 # Protocol driver dependency licenses
 
-See the source and modification notes for [Mithril](../../vendor/threshold-ml-dsa/README.md) and [Confium](../../research/rotation/README.md).
+See the source and modification notes for [Mithril](../../patches/README.md#mithril) and [Confium](../../research/rotation/README.md).
 
 This inventory lists the 205 third-party packages resolved from the local `Cargo.lock` by `cargo metadata --locked --format-version 1`, including platform-specific dependencies. The license expressions come from package metadata. Review the original license texts, copyright notices, and attribution requirements for the components you distribute.
 

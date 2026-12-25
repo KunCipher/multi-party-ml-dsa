@@ -2,7 +2,7 @@
 
 A Rust research implementation of threshold ML-DSA-44. A group of `n` participants establishes a shared public key. Any authorized subset of `t` participants can jointly produce one standard signature. A verifier needs the group public key, the message, the signing context, and the signature. The participant list stays off chain.
 
-[Local protocol](docs/party-protocol.md) · [Network deployment](docs/network.md) · [Share refresh](research/rotation/README.md) · [Wallet recovery research](docs/hd-wallet-research.md)
+[EVM and Solana compatibility](docs/evm-compatibility.md) · [Local protocol](docs/party-protocol.md) · [Network deployment](docs/network.md) · [Share refresh](research/rotation/README.md) · [Wallet recovery research](docs/hd-wallet-research.md)
 
 > [!WARNING]
 > Research software for disposable test wallets. The protocol adaptations have not undergone an independent security audit. Network tests used separate processes on one host. Do not use real assets.
@@ -20,9 +20,14 @@ The separate [approval example](examples/approval.rs) uses two independent ML-DS
 
 ## Quick start
 
-Run the examples from the repository root on macOS or Linux. For the complete suite, install Rust 1.95 or later, a C toolchain, CMake, Python 3.9 or later, and Node.js with ML-DSA context and raw public key support. The tested environment used Node.js 24.24.0 and OpenSSL 3.5.10. Cargo downloads dependencies on the first build. Live Edgenet runs also require `curl`.
+Run the examples from the repository root on macOS or Linux. For the complete suite, install Rust 1.95 or later, a C toolchain, CMake, Python 3.9 or later, and Node.js with ML-DSA context and raw public key support. The tested environment used Node.js 24.24.0 and OpenSSL 3.5.10. Install Git and curl. The first build downloads dependencies.
+
+Run `python3 scripts/prepare.py` once per checkout and after changes to the [dependency patches](patches/README.md). It verifies the two upstream crate archives and prepares the patched dependencies outside the repository.
 
 ```sh
+# Prepare the pinned dependencies.
+python3 scripts/prepare.py
+
 # Run the in-process Mithril examples for 2-of-2 and 3-of-5.
 cargo run --release --locked --example threshold
 
@@ -93,7 +98,7 @@ The [receipt](tests/fixtures/edgenet.json) includes transaction bytes, addresses
 ### Address derivation and transaction encoding
 
 1. The [address implementation](examples/party/solana.rs) follows [SIMD-0759](https://github.com/solana-foundation/solana-improvement-documents/blob/main/proposals/0759-typed-transaction-signers.md) and the [Edgenet SDK](https://github.com/blueshift-gg/solana-sdk/blob/68650ae75301f169e060698457594c9339b1bb4f/typed-signature/src/lib.rs). It derives a System Program address and canonical bump from `typed-signer`, the type byte `0x01`, and the SHA-256 digest of the group public key.
-2. Each signer accepts one System Program transfer from that address, up to 0.01 test SOL. The signers sign the raw v2 message using the 32-byte sender address as the FIPS 204 context. The [local Mithril changes](vendor/threshold-ml-dsa/README.md) support this nonempty context.
+2. Each signer accepts one System Program transfer from that address, up to 0.01 test SOL. The signers sign the raw v2 message using the 32-byte sender address as the FIPS 204 context. The [local Mithril changes](patches/README.md#mithril) support this nonempty context.
 3. The packet contains the message, signer type, bump, group public key, and signature. RustCrypto and Node.js/OpenSSL verify the signature independently. The transaction ID is the hexadecimal encoding of `BLAKE3("solana-tx-message-v1" || message)`.
 
 ```sh

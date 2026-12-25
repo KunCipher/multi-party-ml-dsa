@@ -12,3 +12,5 @@ peer.json
 roster.json
 generation.json
 *.used
+# Local symlink to the checksum-pinned dependency cache
+/.deps
