@@ -1,0 +1,27 @@
+[package]
+name = "kuncipher-protocol"
+edition = "2024"
+rust-version = "1.95"
+version = "0.1.0"
+publish = false
+
+[[bin]]
+name = "kc-party"
+path = "src/main.rs"
+
+[dependencies]
+multi-party-ml-dsa = {path = "../..", features=["local-store"]}
+threshold-ml-dsa = {path = "../../vendor/threshold-ml-dsa"}
+confium-tc-ml-dsa = {path = "../../research/rotation/vendor/confium-tc-ml-dsa",features=["local-ipc"]}
+ml-dsa = "=0.1.3"
+rand_core = { version = "0.6.4", features=["getrandom"] }
+serde = {version = "1", features=["derive"]}
+serde_json = "1"
+zeroize = "1"
+blake3 = "1"
+sha2 = "0.10"
+solana-address = {version="=2.9.1", features=["curve25519","decode"]}
+chacha20poly1305 = "0.10"
+ureq = { version = "2.12", default-features=false }
+rustls = {version = "0.23", default-features = false, features = ["std", "aws_lc_rs", "prefer-post-quantum"]}
+rcgen = {version="0.14", default-features=false, features=["aws_lc_rs","crypto"]}

@@ -1,0 +1,14 @@
+/target/
+.DS_Store
+__pycache__/
+# Local multi-process research wallets
+*.share
+**/unlock/*.key
+**/wallet.json
+# Local network node identities and state
+tls.key
+unlock.key
+peer.json
+roster.json
+generation.json
+*.used
