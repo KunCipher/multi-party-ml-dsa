@@ -2,7 +2,7 @@
 
 A Rust research implementation of threshold ML-DSA-44. A group of `n` participants establishes a shared public key. Any authorized subset of `t` participants can jointly produce one standard signature. A verifier needs the group public key, the message, the signing context, and the signature. The participant list stays off chain.
 
-[EVM and Solana compatibility](docs/evm-compatibility.md) · [Local protocol](docs/party-protocol.md) · [Network deployment](docs/network.md) · [Share refresh](research/rotation/README.md) · [Wallet recovery research](docs/hd-wallet-research.md)
+[BSC Chapel wallet](research/chapel/README.md) · [EVM and Solana compatibility](docs/evm-compatibility.md) · [Local protocol](docs/party-protocol.md) · [Network deployment](docs/network.md) · [Share refresh](research/rotation/README.md) · [Wallet recovery research](docs/hd-wallet-research.md)
 
 > [!WARNING]
 > Research software for disposable test wallets. The protocol adaptations have not undergone an independent security audit. Network tests used separate processes on one host. Do not use real assets.
@@ -16,7 +16,7 @@ A Rust research implementation of threshold ML-DSA-44. A group of `n` participan
 
 Both backends produce a 1,312-byte group public key and a 2,420-byte ML-DSA-44 signature. Each uses its own share format. Create a separate wallet for each backend. A quorum of old shares from the same epoch can still sign after a refresh.
 
-The separate [approval example](examples/approval.rs) uses two independent ML-DSA-65 keys and produces two signatures. All threshold examples use ML-DSA-44.
+The separate [approval example](examples/approval.rs) uses two independent ML-DSA-65 keys and produces two signatures. The [EVM interoperability experiment](docs/evm-compatibility.md#threshold-verification-results) tests threshold ML-DSA-44 and ML-DSA-65 in one process. The persistent wallet drivers and Solana examples use ML-DSA-44.
 
 ## Quick start
 
