@@ -1,7 +1,0 @@
-/node_modules/
-
-# Private Chapel experiment files
-relay.key
-plan.json
-receipt.json
-simulation.json

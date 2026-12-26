@@ -1,6 +1,6 @@
 /target/
 .DS_Store
-__pycache__/
+/tools/prepare/target/
 # Local multi-process research wallets
 *.share
 **/unlock/*.key
@@ -14,3 +14,9 @@ generation.json
 *.used
 # Local symlink to the checksum-pinned dependency cache
 /.deps
+
+# Local testnet relay state
+relay.key
+plan.json
+receipt.json
+simulation.json

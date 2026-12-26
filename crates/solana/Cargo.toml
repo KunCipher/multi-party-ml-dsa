@@ -1,0 +1,18 @@
+[package]
+name = "kuncipher-solana"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.89"
+publish = false
+
+[dependencies]
+multi-party-ml-dsa.workspace = true
+blake3 = "1"
+sha2.workspace = true
+solana-address = { version = "=2.9.1", features = ["curve25519", "decode"] }
+
+[dev-dependencies]
+ml-dsa.workspace = true
+rand_chacha = "=0.3.1"
+rand_core.workspace = true
+threshold-ml-dsa.workspace = true

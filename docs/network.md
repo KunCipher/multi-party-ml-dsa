@@ -9,13 +9,13 @@ Each `kc-party net` process manages its own identity, local state, and signing s
 From the repository root, follow the [build prerequisites](../README.md#quick-start) and run the following commands.
 
 ```sh
-python3 examples/network/cluster.py
-python3 -m unittest discover -s tests -p test_network.py -v
-python3 research/rotation/demo.py --network
-python3 research/rotation/demo.py --verify tests/fixtures/edgenet-network.json
+kc cluster
+cargo test --locked --release -p kuncipher-cli --test network
+kc solana --driver network
+kc solana --verify tests/fixtures/solana/edgenet-network.json
 ```
 
-The [test harness](../examples/network/cluster.py) starts a temporary relay and five roles. Client and Server sign first. After a share refresh, Client and Recovery sign. The harness can read every temporary directory and removes them on exit. The manual procedure below lets each role run under separate administration.
+The [test harness](../crates/cli/src/network.rs) starts a temporary relay and five roles. Client and Server sign first. After a share refresh, Client and Recovery sign. The harness can read every temporary directory and removes them on exit. The manual procedure below lets each role run under separate administration.
 
 ## Assign roles
 
@@ -37,10 +37,10 @@ Any two participants with matching shares from the same epoch form a quorum. Kee
 
 ### 1. Start the relay
 
-Run the [relay](../examples/network/relay.py) on a controlled network reachable by all roles. Replace `10.0.0.10` throughout this guide with its actual IP address. By default the relay listens only on loopback.
+Run the [relay](../crates/cli/src/network.rs) on a controlled network reachable by all roles. Replace `10.0.0.10` throughout this guide with its actual IP address. By default the relay listens only on loopback.
 
 ```sh
-python3 examples/network/relay.py --host 10.0.0.10 --port 8370
+kc relay --host 10.0.0.10 --port 8370
 ```
 
 The relay pairs connections and forwards bytes. It can observe source addresses, pairing tokens, handshake metadata, traffic size, and timing. It can interrupt traffic. The example limits concurrent connections to 256 and provides no application authentication or denial-of-service protection. Restrict access with network controls.
@@ -50,9 +50,9 @@ The relay pairs connections and forwards bytes. It can observe source addresses,
 Run these commands from the repository root on each role host. Set `ID` to the local role number and choose a new directory for each wallet.
 
 ```sh
-python3 scripts/prepare.py
-cargo build --release --locked --manifest-path crates/protocol/Cargo.toml
-export PATH="${CARGO_TARGET_DIR:-$PWD/crates/protocol/target}/release:$PATH"
+cargo run --locked --manifest-path tools/prepare/Cargo.toml
+cargo build --release --locked -p kuncipher-protocol
+export PATH="${CARGO_TARGET_DIR:-$PWD/target}/release:$PATH"
 ID=0
 NODE="$HOME/kc-wallet-$ID"
 RELAY=10.0.0.10:8370
@@ -159,7 +159,7 @@ For an interrupted signature, check whether the transaction was already broadcas
 
 ## Solana Edgenet receipts
 
-The [recorded packets](../tests/fixtures/edgenet-network.json) cover two temporary wallets before and after refresh. RPC checks reported `finalized` for all four transfers. Each wallet retained its public key and sender address. Offline verification checks packet contents and signatures. The packets alone cannot establish where the roles ran.
+The [recorded packets](../tests/fixtures/solana/edgenet-network.json) cover two temporary wallets before and after refresh. RPC checks reported `finalized` for all four transfers. Each wallet retained its public key and sender address. Offline verification checks packet contents and signatures. The packets alone cannot establish where the roles ran.
 
 | Threshold | Epoch | Slot | Transaction ID |
 | --- | --- | ---: | --- |
@@ -168,8 +168,8 @@ The [recorded packets](../tests/fixtures/edgenet-network.json) cover two tempora
 | 2/2 | 1 | 959877 | `9d93f4c37f07d3d7598fc771d180e0d263153d05856af369ffee0b0556853689` |
 | 2/3 | 1 | 959909 | `c5d1ce99ed3a44a8ed00803c61bfc1d77cb1898e6b92660ecad34c6fe8f7ff41` |
 
-To broadcast a fresh set of four transfers, run the command below with network access, `curl`, a working faucet, and a matching Edgenet genesis hash. The driver creates temporary wallets and requests test funds.
+To broadcast a fresh set of four transfers, run the command below with network access, a working faucet, and a matching Edgenet genesis hash. The driver creates temporary wallets and requests test funds.
 
 ```sh
-python3 research/rotation/demo.py --network --live --receipt /tmp/kc-edgenet-new.json
+kc solana --driver network --live --receipt /tmp/kc-edgenet-new.json
 ```

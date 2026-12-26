@@ -23,7 +23,7 @@ The sources below do not establish a production transaction type on these networ
 
 ## Threshold verification results
 
-The [Rust example](../research/rotation/examples/evm_vectors.rs) produced 12 signatures from six disposable TALUS groups. Each group ran dealerless DKG and generated a refreshed set of shares. Epoch 0 uses the original set and epoch 1 uses the refreshed set. The sets coexist in one test process. Each group kept its original public key.
+The [Rust example](../crates/evm/src/bin/evm_vectors.rs) produced 12 signatures from six disposable TALUS groups. Each group ran dealerless DKG and generated a refreshed set of shares. Epoch 0 uses the original set and epoch 1 uses the refreshed set. The sets coexist in one test process. Each group kept its original public key.
 
 | Threshold | Epoch 0 signers | Epoch 1 signers | Parameters |
 | --- | --- | --- | --- |
@@ -31,7 +31,7 @@ The [Rust example](../research/rotation/examples/evm_vectors.rs) produced 12 sig
 | 2-of-3 | 0, 1 | 0, 2 | ML-DSA-44 and ML-DSA-65 |
 | 3-of-5 | 0, 1, 2 | 0, 1, 4 | ML-DSA-44 and ML-DSA-65 |
 
-RustCrypto and Node.js/OpenSSL each accepted all 12 signatures and rejected all 12 altered messages. Each message is a 32-byte test challenge signed with an empty context. The [public fixture](../tests/fixtures/evm-interop.json) records the keys, signatures, messages, signer metadata, block heights, and RPC return data. Binary values in the fixture use Base64. The signer sets and epochs come from the experiment. A verifier sees one standard signature and cannot independently establish how the key was shared.
+The RustCrypto vector generator and the independent `fips204` verifier each accepted all 12 signatures and rejected all 12 altered messages. Each message is a 32-byte test challenge signed with an empty context. The [public fixture](../tests/fixtures/evm/evm-interop.json) records the keys, signatures, messages, signer metadata, block heights, and RPC return data. Binary values in the fixture use Base64. The signer sets and epochs come from the experiment. A verifier sees one standard signature and cannot independently establish how the key was shared.
 
 | Network | Block | Address | Read-only result |
 | --- | ---: | --- | --- |
@@ -42,22 +42,22 @@ RustCrypto and Node.js/OpenSSL each accepted all 12 signatures and rejected all 
 
 A second run with the same vectors reproduced every return value at Chapel block 150587083, BSC block 141460593, Ethereum block 26709310, and Sepolia block 12411487.
 
-The [RPC runner](../research/rotation/check_evm.mjs) uses the input order defined by [BEP-736](https://github.com/bnb-chain/BEPs/blob/master/BEPs/BEP-736.md), [EIP-8355](https://eips.ethereum.org/EIPS/eip-8355), or [EIP-8051](https://eips.ethereum.org/EIPS/eip-8051) for each address. An empty return value carries no verification decision. These calls checked precompiles only. They did not deploy a contract, transfer funds, sign an outer transaction, or test a persistent multi-host ML-DSA-65 wallet.
+The [RPC runner](../crates/evm/src/bin/check_evm.rs) uses the input order defined by [BEP-736](https://github.com/bnb-chain/BEPs/blob/master/BEPs/BEP-736.md), [EIP-8355](https://eips.ethereum.org/EIPS/eip-8355), or [EIP-8051](https://eips.ethereum.org/EIPS/eip-8051) for each address. An empty return value carries no verification decision. These calls checked precompiles only. They did not deploy a contract, transfer funds, sign an outer transaction, or test a persistent multi-host ML-DSA-65 wallet.
 
 ### Reproduce the checks
 
 Follow the [build prerequisites](../README.md#quick-start) and run from the repository root. The first two commands work offline with cached dependencies. The last two contact public RPC endpoints using only chain ID, block number, and read-only calls. Each run uses a recent block per network. The Chapel endpoint returned `missing trie node` when asked to replay block 150586804. Exact historical replay may require an archive provider.
 
 ```sh
-node research/rotation/check_evm.mjs < tests/fixtures/evm-interop.json
-cargo run --release --locked --manifest-path research/rotation/Cargo.toml --example evm_vectors > /tmp/kc-evm-vectors.json
-node research/rotation/check_evm.mjs --rpc < tests/fixtures/evm-interop.json
-node research/rotation/check_evm.mjs --rpc < /tmp/kc-evm-vectors.json
+check_evm < tests/fixtures/evm/evm-interop.json
+cargo run --release --locked -p kuncipher-evm --bin evm_vectors > /tmp/kc-evm-vectors.json
+check_evm --rpc < tests/fixtures/evm/evm-interop.json
+check_evm --rpc < /tmp/kc-evm-vectors.json
 ```
 
 ### Earlier single-key BSC baseline
 
-We generated an ephemeral ML-DSA-65 key in Node.js and signed a 32-byte message with an empty context. The `eth_call` input to `0x71` concatenated the 1,952-byte public key, the message, and the 3,309-byte signature. A second call changed one message bit and retained the signature.
+The original single-key probe generated an ephemeral ML-DSA-65 key in Node.js and signed a 32-byte message with an empty context. The `eth_call` input to `0x71` concatenated the 1,952-byte public key, the message, and the 3,309-byte signature. A second call changed one message bit and retained the signature.
 
 | Network | Chain ID | Block | Original message | Changed message |
 | --- | ---: | ---: | --- | --- |
@@ -68,7 +68,7 @@ Only Chapel returned a well-formed result. An empty response must never authoriz
 
 ## BSC Chapel contract simulation
 
-The [Chapel wallet experiment](../research/chapel/README.md) uses a disposable 2-of-3 ML-DSA-65 group. In one `eth_simulateV1` request the Chapel node simulated a funded deployment and three successive payments. The final nonce was 3. Changing the amount or reusing a consumed nonce caused the independent negative checks to revert. The recorded gas values below are simulation measurements. The node supplied a temporary balance for this run and no transaction was broadcast.
+The [Chapel wallet experiment](../contracts/README.md) uses a disposable 2-of-3 ML-DSA-65 group. In one `eth_simulateV1` request the Chapel node simulated a funded deployment and three successive payments. The final nonce was 3. Changing the amount or reusing a consumed nonce caused the independent negative checks to revert. The recorded gas values below are simulation measurements. The node supplied a temporary balance for this run and no transaction was broadcast.
 
 | Operation | Epoch | Signers | Simulated tBNB | Gas used |
 | --- | --- | --- | ---: | ---: |
@@ -96,6 +96,6 @@ This project has not deployed an Ethereum wallet contract.
 
 ## Solana compatibility
 
-The [Solana v2 signer format](https://solana.com/upgrades/post-quantum-transaction-signing) retains Ed25519 under `0x00` and adds ML-DSA-44 under `0x01`. The [Agave lockfile](https://github.com/apfitzge/agave/blob/4a6dd2f873daba301e5e67733742a0cde7295a42/Cargo.lock) for the build listed on [Edgenet](https://edgenet.solana.com/) pins the same SDK revision used by the examples. The [typed signature implementation](https://github.com/blueshift-gg/solana-sdk/blob/68650ae75301f169e060698457594c9339b1bb4f/typed-signature/src/lib.rs) rejects unknown scheme identifiers. The four [recorded Edgenet transfers](../tests/fixtures/edgenet-network.json) were rechecked against finalized RPC data, including packet bytes, fees, and sender and recipient balance changes. One ML-DSA-44 signer occupies 3,734 bytes including its type and bump. The example transfer adds 164 bytes, for a 3,898-byte packet.
+The [Solana v2 signer format](https://solana.com/upgrades/post-quantum-transaction-signing) retains Ed25519 under `0x00` and adds ML-DSA-44 under `0x01`. The [Agave lockfile](https://github.com/apfitzge/agave/blob/4a6dd2f873daba301e5e67733742a0cde7295a42/Cargo.lock) for the build listed on [Edgenet](https://edgenet.solana.com/) pins the same SDK revision used by the examples. The [typed signature implementation](https://github.com/blueshift-gg/solana-sdk/blob/68650ae75301f169e060698457594c9339b1bb4f/typed-signature/src/lib.rs) rejects unknown scheme identifiers. The four [recorded Edgenet transfers](../tests/fixtures/solana/edgenet-network.json) were rechecked against finalized RPC data, including packet bytes, fees, and sender and recipient balance changes. One ML-DSA-44 signer occupies 3,734 bytes including its type and bump. The example transfer adds 164 bytes, for a 3,898-byte packet.
 
 An ML-DSA-65 public key and signature alone occupy 5,261 bytes. This exceeds the 4,096-byte limit described in the Solana upgrade documentation. A larger size limit would still require a separate scheme identifier, address derivation rules, and validator and SDK support. Retain ML-DSA-44 for Edgenet and evaluate ML-DSA-65 as a separate backend target.

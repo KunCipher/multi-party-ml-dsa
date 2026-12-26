@@ -1,0 +1,38 @@
+[package]
+name = "multi-party-ml-dsa"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.87"
+publish = false
+description = "Research API for threshold ML-DSA-44 and independent ML-DSA-65 approvals"
+
+[dependencies]
+ml-dsa = { workspace = true, features = ["alloc", "getrandom", "zeroize"] }
+threshold-ml-dsa.workspace = true
+rand_core.workspace = true
+
+[features]
+local-store = []
+
+[dev-dependencies]
+fips204 = { workspace = true, features = ["default-rng"] }
+
+[[example]]
+name = "approval"
+path = "../../examples/approval.rs"
+
+[[example]]
+name = "threshold"
+path = "../../examples/threshold.rs"
+
+[[test]]
+name = "approval"
+path = "../../tests/approval.rs"
+
+[[test]]
+name = "interop"
+path = "../../tests/interop.rs"
+
+[[test]]
+name = "threshold"
+path = "../../tests/threshold.rs"

@@ -1,0 +1,13 @@
+[package]
+name = "kuncipher-refresh-lab"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.95"
+publish = false
+
+[dependencies]
+multi-party-ml-dsa.workspace = true
+confium-tc-ml-dsa.workspace = true
+ml-dsa = { workspace = true, features = ["default", "zeroize"] }
+kuncipher-solana.workspace = true
+serde_json.workspace = true

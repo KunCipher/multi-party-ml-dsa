@@ -4,16 +4,16 @@ KunCipher tracks only the changes required by its protocol adapters. Cargo resol
 
 ## Prepare a checkout
 
-Run from the repository root before using Cargo, the examples, or an IDE. Repeat after a patch or the preparation script changes.
+Run from the repository root before using Cargo, the examples, or an IDE. Repeat after a patch or the preparation tool changes.
 
 ```sh
-python3 scripts/prepare.py
-cargo test --release --locked
+cargo run --locked --manifest-path tools/prepare/Cargo.toml
+cargo test --workspace --release --locked
 ```
 
-The [preparation script](../scripts/prepare.py) checks Cargo's archive cache first. It downloads missing packages from crates.io using curl, verifies the SHA-256 digest of each archive, extracts a separate copy, and applies the local changes with Git. It leaves Cargo's registry sources untouched. The cache key covers the script, pinned versions, archive digests, patch files, and IPC adapter.
+The [preparation tool](../tools/prepare/src/main.rs) checks Cargo's archive cache first. It downloads missing packages from crates.io over HTTPS, verifies the SHA-256 digest of each archive, extracts a separate copy, and applies the local changes with Git. It leaves Cargo's registry sources untouched. The cache key covers the tool source, pinned versions, archive digests, patch files, and IPC adapter.
 
-For a disconnected build, first cache the archives and Cargo dependencies for each manifest on a connected machine. Then use `python3 scripts/prepare.py --offline` and Cargo's `--offline --locked` flags. A missing or invalid archive stops offline preparation.
+For a disconnected build, first cache the archives and Cargo dependencies for the workspace and bootstrap tool on a connected machine. Then use `cargo run --offline --locked --manifest-path tools/prepare/Cargo.toml -- --offline` and Cargo's `--offline --locked` flags. A missing or invalid archive stops offline preparation.
 
 ## Mithril
 
@@ -29,8 +29,8 @@ The [Mithril patch](threshold-ml-dsa-0.5.1.patch) adds FIPS 204 context support 
 
 Archive SHA-256: `d9384ebe080f40addc6ce943466e038963240a846a18deb71e7ed59f565af534`
 
-The [Confium patch](confium-tc-ml-dsa-0.10.22.patch) adapts refresh to TALUS shares and exposes the [IPC adapter](ipc.rs) under the `local-ipc` feature. The [refresh experiment](../research/rotation/README.md) documents the trust assumptions. Neither patch has undergone an independent security audit.
+The [Confium patch](confium-tc-ml-dsa-0.10.22.patch) adapts refresh to TALUS shares and exposes the [IPC adapter](ipc.rs) under the `local-ipc` feature. The [refresh experiment](../crates/rotation/README.md) documents the trust assumptions. Neither patch has undergone an independent security audit.
 
 ## Updating dependencies
 
-Use a normal Cargo dependency whenever upstream provides the required API. For a patched dependency, review the new upstream release, update its exact version and archive digest, and regenerate the minimal patch against that release. Remove any changes that upstream has adopted. Verify all three manifests, the interoperability tests, and the recorded transaction packets before merging.
+Use a normal Cargo dependency whenever upstream provides the required API. For a patched dependency, review the new upstream release, update its exact version and archive digest, and regenerate the minimal patch against that release. Remove any changes that upstream has adopted. Verify all workspace packages, the interoperability tests, and the recorded transaction packets before merging.

@@ -1,27 +1,24 @@
-[package]
-name = "multi-party-ml-dsa"
-version = "0.1.0"
-edition = "2024"
-rust-version = "1.87"
-publish = false
-description = "Research API for threshold ML-DSA-44 and independent ML-DSA-65 approvals"
+[workspace]
+members = ["crates/*"]
+exclude = [".deps/threshold-ml-dsa", ".deps/confium-tc-ml-dsa"]
+resolver = "3"
 
-[dependencies]
-ml-dsa = { version = "=0.1.3", default-features = false, features = ["alloc", "getrandom", "zeroize"] }
+[workspace.dependencies]
+anyhow = "1"
+base64 = "0.22"
+clap = { version = "4", features = ["derive"] }
+fips204 = { version = "0.4", default-features = false, features = ["ml-dsa-44", "ml-dsa-65"] }
+kuncipher-rpc = { path = "crates/rpc" }
+tempfile = "3"
+multi-party-ml-dsa = { path = "crates/core" }
+kuncipher-solana = { path = "crates/solana" }
+confium-tc-ml-dsa = "=0.10.22"
 threshold-ml-dsa = "=0.5.1"
+ml-dsa = { version = "=0.1.3", default-features = false }
 rand_core = { version = "0.6.4", features = ["getrandom"] }
-
-[dev-dependencies]
-rand_chacha = "=0.3.1"
-serde_json = "1.0"
-serde = "1.0"
-zeroize = "1"
-solana-address = { version = "=2.9.1", features = ["curve25519", "decode"] }
+serde_json = "1"
 sha2 = "0.10"
-blake3 = "1"
-
-[features]
-local-store = []
 
 [patch.crates-io]
 threshold-ml-dsa = { path = ".deps/threshold-ml-dsa" }
+confium-tc-ml-dsa = { path = ".deps/confium-tc-ml-dsa" }

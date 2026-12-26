@@ -10,10 +10,10 @@ Follow the [build prerequisites](../README.md#quick-start). Run the commands fro
 
 ```sh
 WALLET=$(mktemp -d)
-python3 examples/mpc.py --root "$WALLET" keygen --backend talus --t 2 --n 3
-printf 'payment-1' | python3 examples/mpc.py --root "$WALLET" sign --epoch 0 --active 0,1
-python3 examples/mpc.py --root "$WALLET" refresh --epoch 0
-printf 'payment-2' | python3 examples/mpc.py --root "$WALLET" sign --epoch 1 --active 0,2
+kc wallet --root "$WALLET" keygen --backend talus --t 2 --n 3
+printf 'payment-1' | kc wallet --root "$WALLET" sign --epoch 0 --active 0,1
+kc wallet --root "$WALLET" refresh --epoch 0
+printf 'payment-2' | kc wallet --root "$WALLET" sign --epoch 1 --active 0,2
 ```
 
 `--t` sets the threshold. Participant IDs start at zero. Each command writes JSON containing the sender address, epoch, and group public key. Signatures use hexadecimal encoding. Standard input is read verbatim, so a trailing newline changes the signed message.
@@ -27,8 +27,8 @@ Use a fresh directory for Mithril. The two backends use incompatible share forma
 
 ```sh
 OTHER=$(mktemp -d)
-python3 examples/mpc.py --root "$OTHER" keygen --backend mithril --t 2 --n 3
-printf 'demo' | python3 examples/mpc.py --root "$OTHER" sign --epoch 0 --active 0,2
+kc wallet --root "$OTHER" keygen --backend mithril --t 2 --n 3
+printf 'demo' | kc wallet --root "$OTHER" sign --epoch 0 --active 0,2
 ```
 
 ### Start participants manually
@@ -36,10 +36,10 @@ printf 'demo' | python3 examples/mpc.py --root "$OTHER" sign --epoch 0 --active 
 Place `--manual` before the subcommand. The following example uses the TALUS wallet at epoch 1.
 
 ```sh
-printf 'manual' | python3 examples/mpc.py --root "$WALLET" --manual sign --epoch 1 --active 0,2
+printf 'manual' | kc wallet --root "$WALLET" --manual sign --epoch 1 --active 0,2
 ```
 
-The launcher prints two `kc-party` commands with the current session directory. Run each command once in a separate terminal on the same host. Preserve the output redirection. Start the remaining roles within 40 seconds of the first participant joining.
+The launcher prints two `kc party` commands with the current session directory. Run each command once in a separate terminal on the same host. Preserve the output redirection. Start the remaining roles within 40 seconds of the first participant joining.
 
 Manual startup also works with `keygen` and `refresh`. The launcher still manages coordination, the two TALUS auxiliary roles, public output checks, and the local commit. All roles trust the launcher to supply the transaction, session plan, and roster.
 
@@ -47,10 +47,10 @@ Manual startup also works with `keygen` and `refresh`. The launcher still manage
 
 | Component | Responsibility |
 | --- | --- |
-| [Python launcher](../examples/mpc.py) | Lock the wallet, generate a random session ID, prepare the public plan, start processes, compare results, and verify signatures through Node.js/OpenSSL. |
-| [HTTP coordinator](../examples/manager/server.py) | Listen on an ephemeral loopback port. Collect join and readiness digests with per-role tokens. Reject duplicate roles, invalid ordering, and conflicting digests. |
-| [Round API](../crates/protocol/src/round.rs) | Validate session, channel, round, sender, and recipient. Reject duplicate frames, misrouted messages, and incomplete rounds. |
-| [Local transport](../crates/protocol/src/mesh.rs) | Use Unix sockets in a private temporary directory for broadcasts and directed messages. The HTTP service receives only digests. |
+| [Rust launcher](../crates/cli/src/wallet.rs) | Lock the wallet, generate a random session ID, prepare the public plan, start processes, compare results, and verify signatures through `fips204`. |
+| [HTTP coordinator](../crates/cli/src/wallet.rs) | Listen on an ephemeral loopback port. Collect join and readiness digests with per-role tokens. Reject duplicate roles, invalid ordering, and conflicting digests. |
+| [Round API](../crates/transport/src/round.rs) | Validate session, channel, round, sender, and recipient. Reject duplicate frames, misrouted messages, and incomplete rounds. |
+| [Local transport](../crates/transport/src/lib.rs) | Use Unix sockets in a private temporary directory for broadcasts and directed messages. The HTTP service receives only digests. |
 | [Mithril](../crates/protocol/src/mithril.rs) | Run DKG, exchange commitments, reveals, and responses, then verify the signature at each signer. |
 | [TALUS](../crates/protocol/src/talus.rs) | Run DKG, refresh, preprocessing, online signing, and aggregation. Auxiliary roles use IDs `n` and `n+1`. |
 | [Share store](../crates/protocol/src/store.rs) | Encrypt shares with XChaCha20-Poly1305. Authenticate the backend, threshold, group size, participant ID, public key, generation ID, and epoch. |
@@ -76,16 +76,16 @@ Before signing, Mithril reserves a range of counters large enough for all retrie
 
 ```sh
 # Sign before and after refresh with two temporary wallets, without broadcasting.
-python3 research/rotation/demo.py --multiprocess
+kc solana --driver multiprocess
 
 # Verify the four recorded packets offline.
-python3 research/rotation/demo.py --verify tests/fixtures/edgenet-multiprocess.json
+kc solana --verify tests/fixtures/solana/edgenet-multiprocess.json
 
 # Request 0.01 test SOL and broadcast on the pinned Edgenet cluster.
-python3 research/rotation/demo.py --multiprocess --live --receipt new-run.json
+kc solana --driver multiprocess --live --receipt new-run.json
 ```
 
-RPC queries reported `finalized` for all four [recorded transactions](../tests/fixtures/edgenet-multiprocess.json). The packets show that each wallet retained the same sender public key and address. Refresh events, signer IDs, and epochs come from the local run. Offline verification checks the transaction bytes, signatures, and consistency of the recorded data.
+RPC queries reported `finalized` for all four [recorded transactions](../tests/fixtures/solana/edgenet-multiprocess.json). The packets show that each wallet retained the same sender public key and address. Refresh events, signer IDs, and epochs come from the local run. Offline verification checks the transaction bytes, signatures, and consistency of the recorded data.
 
 | Threshold | Epoch | Signers | Slot | Transaction ID |
 | --- | --- | --- | ---: | --- |
@@ -99,8 +99,8 @@ The `sign --edgenet` command reads a 164-byte v2 System Program transfer from st
 ## Tests
 
 ```sh
-cargo test --release --locked --manifest-path crates/protocol/Cargo.toml
-python3 -m unittest discover -s tests -p 'test_*.py'
+cargo test --release --locked -p kuncipher-protocol
+cargo test --locked --release -p kuncipher-cli
 ```
 
-The [driver dependency inventory](../crates/protocol/DEPENDENCIES.md) covers the standalone protocol crate. The driver enables the Confium IPC interface and local storage support. The root library leaves local storage disabled by default.
+The [workspace dependency inventory](../DEPENDENCIES.md) includes the protocol driver. The driver enables the Confium IPC interface and local storage support. The core library leaves local storage disabled by default.

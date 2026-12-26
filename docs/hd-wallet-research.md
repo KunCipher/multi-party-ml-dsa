@@ -27,11 +27,11 @@ For a wallet implementation, generate independent accounts with DKG, back up eac
 
 ### Multiple addresses under one public key
 
-SIMD-0759 allows different valid bump values to yield multiple addresses for one public key and recommends the canonical bump. The [address implementation](../examples/party/solana.rs) uses that canonical value and binds the sender address into the verification context. Alternative bumps share signing authority and require separate balance tracking. They provide no account key isolation. Keep the bump separate from the HD account index.
+SIMD-0759 allows different valid bump values to yield multiple addresses for one public key and recommends the canonical bump. The [address implementation](../crates/solana/src/lib.rs) uses that canonical value and binds the sender address into the verification context. Alternative bumps share signing authority and require separate balance tracking. They provide no account key isolation. Keep the bump separate from the HD account index.
 
 ## Offline experiments
 
-The [integration tests](../tests/hd_research.rs) simulate the parties in one process. All deterministic inputs are public test data. The deterministic random number generator is a development dependency. Normal key generation, signing, and live examples use operating system randomness. These experiments requested no funds and broadcast no transactions.
+The [integration tests](../crates/solana/tests/hd_research.rs) simulate the parties in one process. All deterministic inputs are public test data. The deterministic random number generator is a development dependency. Normal key generation, signing, and live examples use operating system randomness. These experiments requested no funds and broadcast no transactions.
 
 | Experiment | Controls | Observed result |
 | --- | --- | --- |
@@ -39,7 +39,7 @@ The [integration tests](../tests/hd_research.rs) simulate the parties in one pro
 | Fixed DKG context | Hold the context and group parameters constant. Generate fresh random inputs for every party. | All three configurations produced new addresses. |
 | Repeated key generation inputs | Fix each participant's round-zero test stream, ID, and context. Use fresh private randomness in round two and fresh signing sessions. | Both 2-of-2 and 2-of-3 reproduced the key and address and signed an offline-verifiable v2 transfer. Changing the index or one participant's input changed the address. |
 | One missing participant | Supply only two round-zero commitments to the 2-of-3 DKG. | The round-one sender check rejected the incomplete set. This result applies to the existing DKG replay procedure. |
-| Restored account shares | Drop the original participant objects. Omit each of IDs 0, 1, and 2 in turn. Restore two unused serialized shares and the public group information. | All three pairs produced valid signatures under the original group public key. A single share was insufficient. See the [recovery unit tests](../src/threshold.rs). |
+| Restored account shares | Drop the original participant objects. Omit each of IDs 0, 1, and 2 in turn. Restore two unused serialized shares and the public group information. | All three pairs produced valid signatures under the original group public key. A single share was insufficient. See the [recovery unit tests](../crates/core/src/threshold.rs). |
 
 The [threshold seed API](https://github.com/lattice-safe/threshold-ml-dsa/blob/e9c677c4f39d479192d9df82da15ea94b9828c1b/src/rss.rs) returns every share to a single caller. That caller acts as a trusted dealer and retains full signing capability even behind an authenticated gateway. The dealerless DKG flow produces no master seed that a conventional wallet can import.
 
@@ -50,8 +50,8 @@ The account indices in these tests are public labels. Fixed test streams isolate
 Follow the [build prerequisites](../README.md#quick-start), then run from the repository root.
 
 ```sh
-cargo test --release --locked --test hd_research -- --nocapture
-cargo test --release --locked --lib recovery_tests
+cargo test --release --locked -p kuncipher-solana --test hd_research -- --nocapture
+cargo test --release --locked -p multi-party-ml-dsa --lib recovery_tests
 ```
 
 ## Proposed wallet architecture
@@ -80,7 +80,7 @@ Protect the directory against substitution and rollback. Clients must independen
 
 ### Preserve signing state across device changes
 
-The [participant implementation](../src/threshold.rs) uses `InMemoryNonceGuard`. The [nonce interface](https://github.com/lattice-safe/threshold-ml-dsa/blob/e9c677c4f39d479192d9df82da15ea94b9828c1b/src/nonce.rs) requires durable implementations to persist a reservation before returning. Serializing a raw share omits the reservation history. The [local protocol driver](party-protocol.md#state-transitions) reserves counters locally, but a device migration still needs monotonic state, retirement of the previous device, and single-writer enforcement.
+The [participant implementation](../crates/core/src/threshold.rs) uses `InMemoryNonceGuard`. The [nonce interface](https://github.com/lattice-safe/threshold-ml-dsa/blob/e9c677c4f39d479192d9df82da15ea94b9828c1b/src/nonce.rs) requires durable implementations to persist a reservation before returning. Serializing a raw share omits the reservation history. The [local protocol driver](party-protocol.md#state-transitions) reserves counters locally, but a device migration still needs monotonic state, retirement of the previous device, and single-writer enforcement.
 
 Reject stale versions, identity mismatches, modified ciphertexts, and concurrent signing instances. Never resume an unfinished signing round from a snapshot. The restoration tests cover unused shares only.
 

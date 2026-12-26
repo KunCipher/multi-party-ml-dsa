@@ -1,10 +1,9 @@
 //! Threshold research runner with separate local and network transports.
 #![forbid(unsafe_code)]
-pub mod mesh;
-mod mithril;
+pub use kuncipher_transport as mesh;
+pub mod mithril;
 pub mod network;
-#[path = "../../../examples/party/solana.rs"]
-pub mod solana;
+pub use kuncipher_solana as solana;
 mod store;
 mod talus;
 use confium_tc_ml_dsa::talus::TalusKeyShare;
@@ -33,7 +32,7 @@ enum Backend {
 
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Plan {
+pub struct Plan {
     run: String,
     op: Op,
     backend: Backend,
@@ -51,7 +50,7 @@ fn valid_id(s: &str) -> bool {
 }
 
 impl Plan {
-    fn validate(&self) -> Result<Vec<u8>> {
+    pub fn validate(&self) -> Result<Vec<u8>> {
         if !valid_id(&self.run)
             || !(2..=6).contains(&self.n)
             || !(2..=self.n).contains(&self.t)
@@ -213,6 +212,9 @@ impl Endpoint {
             .timeout(Duration::from_secs(45))
             .build()
             .post(&url)
+            // The coordinator holds replies until the full roster arrives.
+            // Free its HTTP readers immediately after each one-shot request.
+            .set("Connection", "close")
             .set("Authorization", &format!("Bearer {}", self.token))
             .send_string(&format!("{:x}", Sha256::digest(bytes)))?;
         if resp.status() != 204 {
